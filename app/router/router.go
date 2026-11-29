@@ -3,6 +3,7 @@ package router
 import (
 	"context"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -15,6 +16,11 @@ import (
 	"github.com/xtls/xray-core/features/routing"
 	routing_dns "github.com/xtls/xray-core/features/routing/dns"
 )
+
+// PrependRuleTagPrefix marks rules that AddRule(..., shouldAppend=true) inserts
+// at the beginning of the rule list instead of the end. Ignored when replacing
+// the whole rule list (shouldAppend=false).
+const PrependRuleTagPrefix = "prepend:"
 
 // Router is an implementation of routing.Router.
 type Router struct {
@@ -100,6 +106,9 @@ func (r *Router) ReloadRules(config *Config, shouldAppend bool) error {
 	oldBalancers := *r.balancers.Load()
 
 	var newRules []*Rule
+	// Rules added in append mode whose RuleTag starts with PrependRuleTagPrefix
+	// are placed before all existing rules instead of after them.
+	var prependRules []*Rule
 	newBalancers := make(map[string]*Balancer)
 	existTags := make(map[string]bool, len(oldRules)+len(config.Rule))
 	if shouldAppend {
@@ -150,7 +159,15 @@ func (r *Router) ReloadRules(config *Config, shouldAppend bool) error {
 			}
 			rr.Balancer = brule
 		}
+		if shouldAppend && strings.HasPrefix(rr.RuleTag, PrependRuleTagPrefix) {
+			prependRules = append(prependRules, rr)
+			continue
+		}
 		newRules = append(newRules, rr)
+	}
+
+	if len(prependRules) > 0 {
+		newRules = append(prependRules, newRules...)
 	}
 
 	r.balancers.Store(&newBalancers)
