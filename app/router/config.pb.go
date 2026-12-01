@@ -310,8 +310,10 @@ type WebhookConfig struct {
 	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
 	Deduplication uint32                 `protobuf:"varint,2,opt,name=deduplication,proto3" json:"deduplication,omitempty"`
 	Headers       map[string]string      `protobuf:"bytes,3,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Deduplicate by user + network + destination instead of by user only.
+	PerDestination bool `protobuf:"varint,4,opt,name=per_destination,json=perDestination,proto3" json:"per_destination,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *WebhookConfig) Reset() {
@@ -363,6 +365,13 @@ func (x *WebhookConfig) GetHeaders() map[string]string {
 		return x.Headers
 	}
 	return nil
+}
+
+func (x *WebhookConfig) GetPerDestination() bool {
+	if x != nil {
+		return x.PerDestination
+	}
+	return false
 }
 
 type BalancingRule struct {
@@ -684,11 +693,12 @@ const file_app_router_config_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\f\n" +
 	"\n" +
-	"target_tag\"\xca\x01\n" +
+	"target_tag\"\xf3\x01\n" +
 	"\rWebhookConfig\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12$\n" +
 	"\rdeduplication\x18\x02 \x01(\rR\rdeduplication\x12E\n" +
-	"\aheaders\x18\x03 \x03(\v2+.xray.app.router.WebhookConfig.HeadersEntryR\aheaders\x1a:\n" +
+	"\aheaders\x18\x03 \x03(\v2+.xray.app.router.WebhookConfig.HeadersEntryR\aheaders\x12'\n" +
+	"\x0fper_destination\x18\x04 \x01(\bR\x0eperDestination\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xdc\x01\n" +

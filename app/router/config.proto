@@ -65,6 +65,8 @@ message WebhookConfig {
   string url = 1;
   uint32 deduplication = 2;
   map<string, string> headers = 3;
+  // Deduplicate by user + network + destination instead of by user only.
+  bool per_destination = 4;
 }
 
 message BalancingRule {

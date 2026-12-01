@@ -36,15 +36,16 @@ type event struct {
 }
 
 type WebhookNotifier struct {
-	url           string
-	headers       map[string]string
-	deduplication uint32
-	client        *http.Client
-	seen          sync.Map
-	lastSweep     atomic.Int64
-	done          chan struct{}
-	wg            sync.WaitGroup
-	closeOnce     sync.Once
+	url            string
+	headers        map[string]string
+	deduplication  uint32
+	perDestination bool
+	client         *http.Client
+	seen           sync.Map
+	lastSweep      atomic.Int64
+	done           chan struct{}
+	wg             sync.WaitGroup
+	closeOnce      sync.Once
 }
 
 func NewWebhookNotifier(cfg *WebhookConfig) (*WebhookNotifier, error) {
@@ -54,8 +55,9 @@ func NewWebhookNotifier(cfg *WebhookConfig) (*WebhookNotifier, error) {
 
 	httpURL, socketPath := utils.SplitHTTPUnixURL(cfg.Url)
 	h := &WebhookNotifier{
-		url:           httpURL,
-		deduplication: cfg.Deduplication,
+		url:            httpURL,
+		deduplication:  cfg.Deduplication,
+		perDestination: cfg.PerDestination,
 		client: &http.Client{
 			Timeout: 5 * time.Second,
 		},
@@ -85,11 +87,7 @@ func NewWebhookNotifier(cfg *WebhookConfig) (*WebhookNotifier, error) {
 func (h *WebhookNotifier) Fire(ctx routing.Context, outboundTag string) {
 	ev := buildEvent(ctx, outboundTag)
 
-	email := ""
-	if ev.Email != nil {
-		email = *ev.Email
-	}
-	if h.isDuplicate(email) {
+	if h.isDuplicate(h.dedupKey(ev)) {
 		return
 	}
 
@@ -192,18 +190,37 @@ func (h *WebhookNotifier) post(ev *event) {
 	}
 }
 
-func (h *WebhookNotifier) isDuplicate(email string) bool {
-	if h.deduplication == 0 || email == "" {
+// dedupKey returns the deduplication key of an event: the user, or with perDestination the
+// user + network + destination. Events without a user are never deduplicated (empty key).
+func (h *WebhookNotifier) dedupKey(ev *event) string {
+	if ev.Email == nil || *ev.Email == "" {
+		return ""
+	}
+	if !h.perDestination {
+		return *ev.Email
+	}
+	network, destination := "", ""
+	if ev.Network != nil {
+		network = *ev.Network
+	}
+	if ev.Destination != nil {
+		destination = *ev.Destination
+	}
+	return *ev.Email + "\x00" + network + "\x00" + destination
+}
+
+func (h *WebhookNotifier) isDuplicate(key string) bool {
+	if h.deduplication == 0 || key == "" {
 		return false
 	}
 	ttl := time.Duration(h.deduplication) * time.Second
 	now := time.Now()
 	h.maybeSweep(now, ttl)
-	if v, loaded := h.seen.LoadOrStore(email, now); loaded {
+	if v, loaded := h.seen.LoadOrStore(key, now); loaded {
 		if now.Sub(v.(time.Time)) < ttl {
 			return true
 		}
-		h.seen.Store(email, now)
+		h.seen.Store(key, now)
 	}
 	return false
 }

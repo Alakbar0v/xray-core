@@ -131,9 +131,10 @@ type RouterRule struct {
 }
 
 type WebhookRuleConfig struct {
-	URL           string            `json:"url"`
-	Deduplication uint32            `json:"deduplication"`
-	Headers       map[string]string `json:"headers"`
+	URL            string            `json:"url"`
+	Deduplication  uint32            `json:"deduplication"`
+	Headers        map[string]string `json:"headers"`
+	PerDestination bool              `json:"perDestination"`
 }
 
 func parseFieldRule(msg json.RawMessage) (*router.RoutingRule, error) {
@@ -275,9 +276,10 @@ func parseFieldRule(msg json.RawMessage) (*router.RoutingRule, error) {
 
 	if rawFieldRule.Webhook != nil && rawFieldRule.Webhook.URL != "" {
 		rule.Webhook = &router.WebhookConfig{
-			Url:           rawFieldRule.Webhook.URL,
-			Deduplication: rawFieldRule.Webhook.Deduplication,
-			Headers:       rawFieldRule.Webhook.Headers,
+			Url:            rawFieldRule.Webhook.URL,
+			Deduplication:  rawFieldRule.Webhook.Deduplication,
+			Headers:        rawFieldRule.Webhook.Headers,
+			PerDestination: rawFieldRule.Webhook.PerDestination,
 		}
 	}
 
